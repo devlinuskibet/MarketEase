@@ -14,9 +14,33 @@ export class ListingsController {
         return this.listingsService.create(user.userId, createListingDto);
     }
 
+    @UseGuards(JwtAuthGuard)
+    @Get('my')
+    findMyListings(@User() user: any, @Query('page') page: string, @Query('limit') limit: string) {
+        return this.listingsService.findAll(+page || 1, +limit || 20, {
+            sellerId: user.userId,
+        });
+    }
+
     @Get()
-    findAll(@Query('page') page: string, @Query('limit') limit: string) {
-        return this.listingsService.findAll(+page || 1, +limit || 20);
+    findAll(
+        @Query('page') page: string,
+        @Query('limit') limit: string,
+        @Query('search') search: string,
+        @Query('categoryId') categoryId: string,
+        @Query('minPrice') minPrice: string,
+        @Query('maxPrice') maxPrice: string,
+        @Query('condition') condition: string,
+        @Query('location') location: string,
+    ) {
+        return this.listingsService.findAll(+page || 1, +limit || 20, {
+            search,
+            categoryId,
+            minPrice: minPrice ? +minPrice : undefined,
+            maxPrice: maxPrice ? +maxPrice : undefined,
+            condition: condition ? condition.split(',') : undefined,
+            location,
+        });
     }
 
     @Get(':id')

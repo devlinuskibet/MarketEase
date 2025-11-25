@@ -15,12 +15,66 @@ export class ListingsService {
         });
     }
 
-    async findAll(page: number = 1, limit: number = 20) {
+    async findAll(
+        page: number = 1,
+        limit: number = 20,
+        filters?: {
+            search?: string;
+            categoryId?: string;
+            minPrice?: number;
+            maxPrice?: number;
+            condition?: string[];
+            location?: string;
+            sellerId?: string;
+        }
+    ) {
         const skip = (page - 1) * limit;
+        const where: any = {
+            // status: 'ACTIVE', // Removed default status filter to allow seeing all own listings if needed, or handle in controller
+        };
+
+        // If sellerId is provided, we might want to see all statuses (DRAFT, ACTIVE, SOLD, INACTIVE)
+        // If not, we usually only want ACTIVE. 
+        // Let's handle status in the controller or default to ACTIVE if not specified?
+        // For now, let's keep it simple: if sellerId is present, don't enforce ACTIVE.
+        if (!filters?.sellerId) {
+            where.status = 'ACTIVE';
+        }
+
+        if (filters?.sellerId) {
+            where.sellerId = filters.sellerId;
+        }
+
+        if (filters?.search) {
+            where.OR = [
+                { title: { contains: filters.search, mode: 'insensitive' } },
+                { description: { contains: filters.search, mode: 'insensitive' } },
+            ];
+        }
+
+        if (filters?.categoryId) {
+            where.categoryId = filters.categoryId;
+        }
+
+        if (filters?.minPrice || filters?.maxPrice) {
+            where.priceKes = {};
+            if (filters.minPrice) where.priceKes.gte = filters.minPrice;
+            if (filters.maxPrice) where.priceKes.lte = filters.maxPrice;
+        }
+
+        if (filters?.condition && filters.condition.length > 0) {
+            where.condition = { in: filters.condition };
+        }
+
+        if (filters?.location) {
+            where.location = { contains: filters.location, mode: 'insensitive' };
+        }
+
         const [data, total] = await this.prisma.$transaction([
             this.prisma.listing.findMany({
                 skip,
                 take: limit,
+                where,
                 orderBy: { createdAt: 'desc' },
                 include: {
                     seller: {
@@ -28,7 +82,7 @@ export class ListingsService {
                     },
                 },
             }),
-            this.prisma.listing.count(),
+            this.prisma.listing.count({ where }),
         ]);
 
         return {
